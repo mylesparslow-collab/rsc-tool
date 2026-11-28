@@ -30,6 +30,9 @@ if OUT.exists():
     shutil.rmtree(OUT)
 shutil.copytree(SRC, OUT, ignore=shutil.ignore_patterns("work-with-us"))
 shutil.copytree(HERE / "images", OUT / "images")
+# Without a top-level 404.html, Cloudflare Pages answers any unknown address with the home page (status 200), whose
+# relative links then lead crawlers into endless made-up addresses (Meta's crawler: ~40k requests a day, 2026-11-28).
+shutil.copy2(HERE / "404.html", OUT / "404.html")
 sm = OUT / "sitemap.xml"
 sm.write_text(re.sub(r"\s*<url>(?:(?!</url>).)*work-with-us(?:(?!</url>).)*</url>", "",
                      sm.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
