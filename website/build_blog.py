@@ -527,6 +527,33 @@ def inject_guides(page_html: str, block: str, before: str) -> str:
     return page_html[:i] + block + "\n\n  " + page_html[i:]
 
 
+def llms_txt(pages, posts) -> str:
+    """Plain-text map of the site for AI assistants (llmstxt.org): every page and guide with its own description."""
+    def head(rel):
+        page = (DIST / rel / "index.html").read_text(encoding="utf-8")
+        title = re.search(r"<title>(.*?)</title>", page, re.S).group(1)
+        desc = re.search(r'<meta name="description" content="([^"]*)"', page).group(1)
+        return html.unescape(title.strip()), html.unescape(desc.strip())
+    out = [f"# {NAME}", "",
+           f"> Design+Build remodeling contractor in Saratoga Springs, NY: kitchens, baths, decks, stairs and rails, "
+           f"built-ins, old-house restoration and bulkhead replacement across Saratoga County and the Capital Region. "
+           f"Run by Nick Parslow. Call or text {PHONE}.", "",
+           f"Formerly Reclaimed Space Crafters. Website: {SITE}/ (rscrafters.com redirects here).", "", "## Pages", ""]
+    for rel in pages:
+        if rel in ("blog/", "work-with-us/"):  # hiring page is on hold (make_deploy.py)
+            continue
+        title, desc = head(rel)
+        out.append(f"- [{title}]({SITE}/{rel}): {desc}")
+    cats = {}
+    for p in posts:
+        cats.setdefault(p.get("category") or "Guides", []).append(p)
+    out += ["", f"## Guides ({SITE}/blog/)"]
+    for cat, ps in cats.items():
+        out += ["", f"### {cat}", ""]
+        out += [f"- [{p['title']}]({SITE}/blog/{p['slug']}/): {p['description']}" for p in ps]
+    return "\n".join(out) + "\n"
+
+
 def main():
     plan = read_plan()
     posts = sorted((read_post(p, plan) for p in POSTS.glob("*.md")), key=lambda p: p["n"])
@@ -577,6 +604,7 @@ def main():
     sitemap.append("</urlset>")
     (DIST / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
+    (DIST / "llms.txt").write_text(llms_txt(pages, posts), encoding="utf-8")
     print(f"built {len(posts)} posts into {DIST}", file=sys.stderr)
 
 
